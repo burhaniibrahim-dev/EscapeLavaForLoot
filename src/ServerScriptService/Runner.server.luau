@@ -7,7 +7,7 @@
 
 -- Add services here in the order they should initialize, e.g.
 --   ServerScriptService.Features.Data.PlayerDataService
-local SERVICES: { ModuleScript } = {}
+local SERVICES: { ModuleScript } = { game.ServerScriptService.Features.RoundService }
 
 type Service = {
 	Init: (() -> ())?,
