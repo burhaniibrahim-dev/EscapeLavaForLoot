@@ -1,0 +1,106 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ServerScriptService.Configs.Levels)
+local Lobby = game.Workspace:WaitForChild("Lobby")
+
+local LevelController = {}
+LevelController.__index = LevelController
+
+type Fields = {
+    CurrentLevel: number,
+    MaxLevel: number,
+    Quota: number,
+    QuotaProgress: number,
+    PlayerAchievements: { [Player]: { any } },
+    Data: { [string]: any },
+}
+
+export type LevelController = typeof(setmetatable({} :: Fields, LevelController))
+
+function LevelController.new(): LevelController
+    local self = setmetatable({
+        CurrentLevel = Config.MIN_LEVEL,
+        MaxLevel = Config.MAX_LEVEL,
+        Quota = 0,
+        QuotaProgress = 0,
+        PlayerAchievements = {},
+        Data = {},
+    } :: Fields, LevelController)
+    return self
+end
+
+local function BuildWall(folder :Folder, X_sign : number, Z_sign : number, Depth : number)
+    local center = Lobby:FindFirstChild("Hatch")
+
+    local part1 = Instance.new("Part", folder)
+    local part2 = Instance.new("Part", folder)
+
+    part1.Anchored = true
+    part2.Anchored = true
+    
+    local x = X_sign*(center.Size.X/2)
+    local y = (Depth/2) + (center.Size.Y/2) 
+    local z = Z_sign*(center.Size.Z/2)
+    local newvector = Vector3.new(x, -y, z)
+
+    part1.Size = Vector3.new(center.Size.X,Depth,1)
+    part2.Size = Vector3.new(1,Depth,center.Size.Z)
+
+    part1.CFrame = center.CFrame:ToObjectSpace(CFrame.new(newvector))
+    part2.CFrame = center.CFrame:ToObjectSpace(CFrame.new(newvector))
+end
+
+local function BuildFloor(folder, Depth)
+    local center = Lobby:FindFirstChild("Hatch")
+
+    local floor = center:Clone()
+    floor.Transparency = 0
+    floor.CanCollide = true
+
+    floor.Parent = folder
+    floor.CFrame = center.CFrame:ToObjectSpace(CFrame.new(Vector3.new(0, -Depth, 0)))
+end
+
+function LevelController:Build(MAP_NAME : string) -- found in server storage
+    if game.Workspace:FindFirstChild("CURRENT_MAP") then
+        workspace.CURRENT_MAP:Destroy()
+    end
+    --local Asset_folder = ReplicatedStorage.Assets.Maps:FindFirstChild(MAP_NAME)
+    local data = require(ServerScriptService.Configs.Maps)[MAP_NAME]
+
+    local folder = Instance.new("Folder", workspace)
+    folder.Name = "CURRENT_MAP"
+
+    -- Build walls
+    BuildWall(folder, 1,1, data.STARTING_DEPTH)
+    BuildWall(folder, -1,1, data.STARTING_DEPTH)
+    BuildWall(folder, 1,-1, data.STARTING_DEPTH)
+    BuildWall(folder, -1,-1, data.STARTING_DEPTH)
+
+    BuildFloor(folder, data.STARTING_DEPTH)
+end
+
+function LevelController.PassesLevel(self : LevelController)
+    
+end
+
+function LevelController.AdvanceLevel(self: LevelController)
+    if self.CurrentLevel >= self.MaxLevel then return end
+
+    self.CurrentLevel += 1
+    self.QuotaProgress = 0
+    --Increase quota randomly
+    self.Quota = math.round(self.Quota * Random.new():NextInteger(Config.QUOTA_INCREASE[1], Config.QUOTA_INCREASE[2]))
+
+end
+
+function LevelController.End(self: LevelController)
+    self.CurrentLevel = Config.MIN_LEVEL
+    self.MaxLevel = Config.MAX_LEVEL
+end
+
+return LevelController
