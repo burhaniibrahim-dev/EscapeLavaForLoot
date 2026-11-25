@@ -10,11 +10,15 @@ local Lobby = Workspace:WaitForChild("Lobby")
 local LevelController = {}
 LevelController.__index = LevelController
 
+type Quota = {
+    Current: number,
+    Progress: number,
+}
+
 type Fields = {
     CurrentLevel: number,
     MaxLevel: number,
-    Quota: number,
-    QuotaProgress: number,
+    Quota : Quota,
     PlayerAchievements: { [Player]: { any } },
     Data: { [string]: any },
 }
@@ -25,8 +29,7 @@ function LevelController.new(): LevelController
     local self = setmetatable({
         CurrentLevel = Config.MIN_LEVEL,
         MaxLevel = Config.MAX_LEVEL,
-        Quota = 0,
-        QuotaProgress = 0,
+        Quota = {},
         PlayerAchievements = {},
         Data = {},
     } :: Fields, LevelController)
@@ -63,14 +66,30 @@ local function BuildFloor(folder, Depth)
 
     floor.Parent = folder
     floor.CFrame = center.CFrame:ToObjectSpace(CFrame.new(Vector3.new(0, -Depth, 0)))
+    return floor --we'll use this to make the lava
 end
 
-local function BuildAssets(MAP_NAME, folder)
+local function BuildAssets(MAP_NAME, depth : number, folder)
+    local center = game.Workspace:WaitForChild("Lobby").Hatch
+
     local Assets = ReplicatedStorage.Assets.Maps:FindFirstChild(MAP_NAME)
     local asset_folder = Instance.new("Folder", folder)
     asset_folder.Name = "Assets"
 
     -- Generate random platforms in the area of the spawn zone
+    local Platforms = Assets.Platforms:GetChildren()
+    local count = Config.PLATFORM_COUNT * math.round((depth * 0.02))
+
+    for _ = 1, count do
+        local platform = Platforms[math.random(1, #Platforms)]:Clone() :: BasePart
+        platform.Anchored = true
+
+        local x_pos = math.random(-(center.Size.X/2)+3, (center.Size.X/2)-3)
+        local z_pos = math.random(-(center.Size.Z/2)+3, (center.Size.Z/2)-3)
+
+        platform.CFrame = CFrame.new(Vector3.new(x_pos,-math.random(0, depth-5),z_pos))
+        platform.Parent = asset_folder
+    end
 end
 
 function LevelController:Build(MAP_NAME : string) -- found in server storage
@@ -80,7 +99,6 @@ function LevelController:Build(MAP_NAME : string) -- found in server storage
     local folder = Instance.new("Folder", workspace)
     folder.Name = "CURRENT_MAP"
 
-    -- Build enclosure
     local depth = data.STARTING_DEPTH*self.CurrentLevel --Studs
 
     local nums = {1, -1}
@@ -89,13 +107,13 @@ function LevelController:Build(MAP_NAME : string) -- found in server storage
             BuildWall(folder, x_sign, z_sign, depth)
         end
     end
-
     BuildFloor(folder, depth)
 
     --Build Assets
-    BuildAssets(MAP_NAME, folder)
+    BuildAssets(MAP_NAME, depth, folder)
 
     -- Build React UI
+    local lava = BuildFloor(folder, depth + 3) --add a little leway
 end
 
 function LevelController.PassesLevel(self : LevelController)
@@ -105,9 +123,9 @@ end
 function LevelController.AdvanceLevel(self: LevelController)
     if self.CurrentLevel >= self.MaxLevel then return end
     self.CurrentLevel += 1
-    self.QuotaProgress = 0
-    --Increase quota randomly
-    self.Quota = math.round(self.Quota * Random.new():NextInteger(Config.QUOTA_INCREASE[1], Config.QUOTA_INCREASE[2]))
+    self.Quota.Progress = 0
+    local mult = Random.new():NextNumber(Config.QUOTA_INCREASE[1], Config.QUOTA_INCREASE[2])
+    self.Quota.Current = math.round(self.Quota.Current * mult)
 end
 
 function LevelController.End(self: LevelController)
