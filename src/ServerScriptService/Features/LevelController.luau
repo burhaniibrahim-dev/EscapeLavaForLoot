@@ -5,7 +5,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ServerScriptService.Configs.Levels)
-local Lobby = game.Workspace:WaitForChild("Lobby")
+local Lobby = Workspace:WaitForChild("Lobby")
 
 local LevelController = {}
 LevelController.__index = LevelController
@@ -65,23 +65,37 @@ local function BuildFloor(folder, Depth)
     floor.CFrame = center.CFrame:ToObjectSpace(CFrame.new(Vector3.new(0, -Depth, 0)))
 end
 
-function LevelController:Build(MAP_NAME : string) -- found in server storage
-    if game.Workspace:FindFirstChild("CURRENT_MAP") then
-        workspace.CURRENT_MAP:Destroy()
-    end
-    --local Asset_folder = ReplicatedStorage.Assets.Maps:FindFirstChild(MAP_NAME)
-    local data = require(ServerScriptService.Configs.Maps)[MAP_NAME]
+local function BuildAssets(MAP_NAME, folder)
+    local Assets = ReplicatedStorage.Assets.Maps:FindFirstChild(MAP_NAME)
+    local asset_folder = Instance.new("Folder", folder)
+    asset_folder.Name = "Assets"
 
+    -- Generate random platforms in the area of the spawn zone
+end
+
+function LevelController:Build(MAP_NAME : string) -- found in server storage
+    if game.Workspace:FindFirstChild("CURRENT_MAP") then workspace.CURRENT_MAP:Destroy() end
+    
+    local data = require(ServerScriptService.Configs.Maps)[MAP_NAME]
     local folder = Instance.new("Folder", workspace)
     folder.Name = "CURRENT_MAP"
 
-    -- Build walls
-    BuildWall(folder, 1,1, data.STARTING_DEPTH)
-    BuildWall(folder, -1,1, data.STARTING_DEPTH)
-    BuildWall(folder, 1,-1, data.STARTING_DEPTH)
-    BuildWall(folder, -1,-1, data.STARTING_DEPTH)
+    -- Build enclosure
+    local depth = data.STARTING_DEPTH*self.CurrentLevel --Studs
 
-    BuildFloor(folder, data.STARTING_DEPTH)
+    local nums = {1, -1}
+    for index, x_sign in ipairs(nums) do
+        for index2, z_sign in ipairs(nums) do
+            BuildWall(folder, x_sign, z_sign, depth)
+        end
+    end
+
+    BuildFloor(folder, depth)
+
+    --Build Assets
+    BuildAssets(MAP_NAME, folder)
+
+    -- Build React UI
 end
 
 function LevelController.PassesLevel(self : LevelController)
@@ -90,12 +104,10 @@ end
 
 function LevelController.AdvanceLevel(self: LevelController)
     if self.CurrentLevel >= self.MaxLevel then return end
-
     self.CurrentLevel += 1
     self.QuotaProgress = 0
     --Increase quota randomly
     self.Quota = math.round(self.Quota * Random.new():NextInteger(Config.QUOTA_INCREASE[1], Config.QUOTA_INCREASE[2]))
-
 end
 
 function LevelController.End(self: LevelController)

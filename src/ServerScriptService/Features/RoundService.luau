@@ -18,7 +18,7 @@ local function SendOutVote()
     -- Fires a UI to all clients to vote for a map
     -- returns string of the choosen map
 
-    return "Volcano"
+    return "Volcano" -- STRING THAT'S THE RESULT
 end
 
 function RoundService:Start()
@@ -34,8 +34,7 @@ function RoundService:Start()
         -- vote for avaliable maps
         -- Level Builder (Spawns Loot, Randomizes Size, Implements Walls
         local mapResult = SendOutVote()
-        level:Build(mapResult)
-
+        level:Build(mapResult) -- Collects the string
         controller:Display({COUNTDOWN = Config.ROUND_TIME})
 
     end
