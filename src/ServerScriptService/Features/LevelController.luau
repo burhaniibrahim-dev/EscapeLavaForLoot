@@ -68,16 +68,19 @@ local function BuildFloor(folder: Folder, depth: number): BasePart
     return floor
 end
 
-local function isClear(placed: { Vector3 }, pos: Vector3): boolean
-    for _, other in placed do
-        if (pos - other).Magnitude <= Config.PADDING then
-            return false
-        end
-    end
-    return true
+local function isClear(placed: { BasePart }, platform : BasePart, pos: Vector3): boolean
+   local pad = Config.PADDING
+	for _, other in placed do
+		-- per-axis gap between the two boxes' surfaces (negative = overlapping on that axis)
+		local gap = (pos - other.Position):Abs() - (platform.Size + other.Size) / 2
+		if gap.X < pad and gap.Y < pad and gap.Z < pad then
+			return false -- padded boxes overlap
+		end
+	end
+	return true
 end
 
-local function findPosition(platform: BasePart, placed: { Vector3 }, depth: number): Vector3?
+local function findPosition(platform: BasePart, placed: { BasePart }, depth: number): Vector3?
     local halfX = Hatch.Size.X / 2 - platform.Size.X / 2
     local halfZ = Hatch.Size.Z / 2 - platform.Size.Z / 2
     for _ = 1, Config.GENERATION_ATTEMPTS do -- bounded, no yield
@@ -86,7 +89,7 @@ local function findPosition(platform: BasePart, placed: { Vector3 }, depth: numb
             -rng:NextNumber(5, math.max(5, depth - 5)),
             rng:NextNumber(-halfZ, halfZ)
         )
-        if isClear(placed, pos) then
+        if isClear(placed, platform, pos) then
             return pos
         end
     end
@@ -100,15 +103,15 @@ local function BuildAssets(mapName: string, depth: number, mapFolder: Folder)
     folder.Parent = mapFolder
 
     local count = math.max(1, math.round(Config.MAX_PLATFORM_COUNT * depth * 0.02))
-    local placed: { Vector3 } = {}
+    local placed: { BasePart } = {}
 
     for _ = 1, count do
         local template = templates[rng:NextInteger(1, #templates)] :: BasePart
         local offset = findPosition(template, placed, depth)
         if not offset then continue end
-
-        table.insert(placed, offset)
         local platform = template:Clone() -- same one you sized against
+
+        table.insert(placed, platform)
         platform.Anchored = true
         platform.CFrame = Hatch.CFrame * CFrame.new(offset)
         platform.Parent = folder
@@ -130,8 +133,12 @@ function LevelController:Build(MAP_NAME : string) -- found in server storage
     --Build Assets
     BuildAssets(MAP_NAME, depth, CURRENT_MAP_FOLDER)
 
-    -- Build React UI
+    --[[
+    
+    Adding later on
     local lava = BuildFloor(CURRENT_MAP_FOLDER, depth + 3) --add a little leway
+    
+    ]]
 end
 
 function LevelController.PassesLevel(self : LevelController)
