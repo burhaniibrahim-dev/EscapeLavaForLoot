@@ -5,7 +5,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ServerScriptService.Configs.Levels)
-local Lobby = Workspace:WaitForChild("Lobby")
+local LootService = require(ServerScriptService.Features.LootService)
 
 local LevelController = {}
 LevelController.__index = LevelController
@@ -38,6 +38,7 @@ function LevelController.new(): LevelController
     return self
 end
 
+local Lobby = Workspace:WaitForChild("Lobby")
 local Hatch = Lobby:WaitForChild("Hatch") :: BasePart
 local rng = Random.new()
 
@@ -97,7 +98,10 @@ local function findPosition(platform: BasePart, placed: { BasePart }, depth: num
 end
 
 local function BuildAssets(mapName: string, depth: number, mapFolder: Folder)
-    local templates = ReplicatedStorage.Assets.Maps[mapName].Platforms:GetChildren()
+    local mapAssets = ReplicatedStorage.Assets.Maps[mapName]
+    local templates = mapAssets.Platforms:GetChildren()
+    local loot = mapAssets.Loot
+
     local folder = Instance.new("Folder")
     folder.Name = "Assets"
     folder.Parent = mapFolder
@@ -107,38 +111,54 @@ local function BuildAssets(mapName: string, depth: number, mapFolder: Folder)
 
     for _ = 1, count do
         local template = templates[rng:NextInteger(1, #templates)] :: BasePart
+        local ChoosenLoot = nil
+
+        if template:HasTag(Config.SPAWNPAD_TAG) then
+            -- do this first as platforms with items require MORE padding than regular ones.
+            local lootName = LootService:Roll(mapName)
+            print(lootName)
+
+            if lootName ~= nil then
+                ChoosenLoot = loot:FindFirstChild(lootName):Clone() or nil
+            end
+        end
+
+        if ChoosenLoot ~= nil then
+            -- clone into work place above the choosen include into depth
+        end
+        
         local offset = findPosition(template, placed, depth)
         if not offset then continue end
+
         local platform = template:Clone() -- same one you sized against
 
         table.insert(placed, platform)
-        platform.Anchored = true
+
         platform.CFrame = Hatch.CFrame * CFrame.new(offset)
         platform.Parent = folder
+
+        if ChoosenLoot ~= nil then
+            ChoosenLoot.CFrame = Hatch.CFrame * CFrame.new(offset)
+            ChoosenLoot.Parent = folder
+        end
+
+        
     end
 end
 
 function LevelController:Build(MAP_NAME : string) -- found in server storage
     if game.Workspace:FindFirstChild("CURRENT_MAP") then workspace.CURRENT_MAP:Destroy() end
-    
-    local data = require(ServerScriptService.Configs.Maps)[MAP_NAME]
-    local CURRENT_MAP_FOLDER = Instance.new("Folder", workspace)
-    CURRENT_MAP_FOLDER.Name = "CURRENT_MAP"
 
-    local depth = data.STARTING_DEPTH*self.CurrentLevel --Studs
+    local map_data = require(ServerScriptService.Configs.Maps)[MAP_NAME]
 
-    BuildWalls(CURRENT_MAP_FOLDER, depth)
-    BuildFloor(CURRENT_MAP_FOLDER, depth)
+    local runtimeFolder = Instance.new("Folder", workspace)
+    runtimeFolder.Name = "CURRENT_MAP"
 
-    --Build Assets
-    BuildAssets(MAP_NAME, depth, CURRENT_MAP_FOLDER)
+    local depth = map_data.STARTING_DEPTH*self.CurrentLevel -- Gets deeper every level. No check yet
 
-    --[[
-    
-    Adding later on
-    local lava = BuildFloor(CURRENT_MAP_FOLDER, depth + 3) --add a little leway
-    
-    ]]
+    BuildWalls(runtimeFolder, depth)
+    BuildFloor(runtimeFolder, depth)
+    BuildAssets(MAP_NAME, depth, runtimeFolder)
 end
 
 function LevelController.PassesLevel(self : LevelController)

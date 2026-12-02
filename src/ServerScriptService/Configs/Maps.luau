@@ -1,7 +1,9 @@
 return {
     Volcano = {
         Loot = {
-            -- Weight table
+            {"Ball", 1},
+            {"Cube", 5},
+            {nil, 10}
             },
         STARTING_DEPTH = 100
     },
